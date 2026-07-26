@@ -1,0 +1,19 @@
+-- الخطوة الثانية: استعلام CTE لتحليل الكتب التي تعاني من نقص في المخزن وحساب القيمة المتبقية
+WITH LowStockBooks AS (
+    SELECT 
+        BookID,
+        Title,
+        Price,
+        Stock,
+        (Price * Stock) as TotalRemainingValue
+    FROM Books
+    WHERE Stock < 5 -- تحديد الحد الأدنى لاعتبار المخزن منخفضاً
+)
+SELECT 
+    BookID,
+    Title,
+    Stock,
+    TotalRemainingValue
+FROM LowStockBooks
+ORDER BY Stock ASC;
+GO

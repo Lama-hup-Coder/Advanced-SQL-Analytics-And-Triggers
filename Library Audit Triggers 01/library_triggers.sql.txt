@@ -1,0 +1,52 @@
+-- الخطوة الأولى: إنشاء جدول الكتب الأساسي
+CREATE TABLE Books (
+    BookID INT PRIMARY KEY IDENTITY(1,1),
+    Title VARCHAR(150) NOT NULL,
+    Price DECIMAL(10, 2) NOT NULL,
+    Stock INT NOT NULL
+);
+GO
+
+-- إنشاء جدول سجلات المراقبة والأرشفة لتسجيل التعديلات والعمليات
+CREATE TABLE AuditLogs (
+    LogID INT PRIMARY KEY IDENTITY(1,1),
+    ActionDescription VARCHAR(255) NOT NULL,
+    ActionDate DATETIME DEFAULT GETDATE()
+);
+GO
+
+
+-- الخطوة الثانية: إنشاء التريجر لحماية المخزن وتسجيل الأرشفة
+CREATE TRIGGER trg_CheckStockAndAudit
+ON Transactions
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- التحقق مما إذا كانت الكمية المطلوبة أكبر من المخزن المتاح
+    IF EXISTS (
+        SELECT 1 
+        FROM inserted i
+        JOIN Books b ON i.BookID = b.BookID
+        WHERE i.Quantity > b.Stock
+    )
+    BEGIN
+        -- التراجع عن العملية ومنع حدوثها إذا لم يكن المخزن كافياً
+        RAISERROR('Error: Requested quantity exceeds available stock!', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END
+
+    -- تحديث المخزن ونقصان الكمية المباعة
+    UPDATE Books
+    SET Stock = Stock - i.Quantity
+    FROM Books b
+    JOIN inserted i ON b.BookID = i.BookID;
+
+    -- تسجل الأرشفة في جدول المراقبة عند نجاح العملية
+    INSERT INTO AuditLogs (ActionDescription, ActionDate)
+    SELECT 'Successful sale of book ID: ' + CAST(i.BookID AS VARCHAR) + ' with quantity: ' + CAST(i.Quantity AS VARCHAR), GETDATE()
+    FROM inserted i;
+END;
+GO

@@ -1,0 +1,21 @@
+-- تحليل وترتيب الكتب بناءً على حجم المبيعات أو الإيرادات باستخدام DENSE_RANK و CTE
+WITH BookSalesRanking AS (
+    SELECT 
+        b.BookID,
+        b.Title,
+        SUM(t.Quantity) AS TotalUnitsSold,
+        SUM(t.TotalPrice) AS TotalRevenue,
+        DENSE_RANK() OVER (ORDER BY SUM(t.TotalPrice) DESC) AS SalesRank
+    FROM Books b
+    JOIN Transactions t ON b.BookID = t.BookID
+    GROUP BY b.BookID, b.Title
+)
+SELECT 
+    SalesRank,
+    BookID,
+    Title,
+    TotalUnitsSold,
+    TotalRevenue
+FROM BookSalesRanking
+ORDER BY SalesRank ASC;
+GO
